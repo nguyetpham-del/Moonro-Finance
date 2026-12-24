@@ -19,20 +19,30 @@ import {
   DEFAULT_LIQUIDITY_INPUTS,
   MARKET_INSTRUMENTS,
 } from './data/marketSeed';
+import {
+  PHILOSOPHY_PRINCIPLES,
+  type PhilosophyPrinciple,
+} from './data/philosophyPrinciples';
 import { DEFAULT_JOURNAL_ENTRIES } from './utils/accountingEngine';
 import {
   evaluatePriceAlerts,
   generateInitialSeries,
   generateNextTick,
 } from './utils/financeEngine';
+import {
+  buildAppViewUrl,
+  getAppViewFromSearch,
+  type AppViewMode,
+} from './utils/viewRouter';
 import { Header } from './components/Header';
 import { HeroSection } from './components/HeroSection';
-import { LiveMarketStudio } from './components/LiveMarketStudio';
 import { PhilosophySection } from './components/PhilosophySection';
+import { PhilosophySharePage } from './components/PhilosophySharePage';
+import { MarketToolsPage } from './components/MarketToolsPage';
+import { MarketToolsGateway } from './components/MarketToolsGateway';
 import { CorporateSolutions } from './components/CorporateSolutions';
 import { FinancialAccountingSection } from './components/FinancialAccountingSection';
 import { FinancialHealthCheckupSection } from './components/FinancialHealthCheckupSection';
-import { ValuationWorkbench } from './components/ValuationWorkbench';
 import { ResearchSection } from './components/ResearchSection';
 import { ConsultationModal } from './components/ConsultationModal';
 import { Footer } from './components/Footer';
@@ -44,6 +54,7 @@ const STORAGE_KEYS = {
   bookmarks: 'moonro_bookmarks_v1',
   lastConsult: 'moonro_last_consult_v1',
   journal: 'moonro_journal_v1',
+  customPrinciples: 'moonro_philosophy_custom_v1',
 };
 
 const SERIES_POINTS = 48;
@@ -85,6 +96,10 @@ function buildInitialMarketState(timeframe: TimeframeKey): Record<string, LiveIn
 }
 
 export default function App() {
+  const [viewMode, setViewMode] = useState<AppViewMode>(() =>
+    typeof window !== 'undefined' ? getAppViewFromSearch(window.location.search) : 'home',
+  );
+
   const [timeframe, setTimeframe] = useState<TimeframeKey>('1P');
   const [marketStates, setMarketStates] = useState<Record<string, LiveInstrumentState>>(() =>
     buildInitialMarketState('1P'),
@@ -107,6 +122,9 @@ export default function App() {
   );
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>(() =>
     loadJson<JournalEntry[]>(STORAGE_KEYS.journal, DEFAULT_JOURNAL_ENTRIES),
+  );
+  const [customPrinciples, setCustomPrinciples] = useState<PhilosophyPrinciple[]>(() =>
+    loadJson<PhilosophyPrinciple[]>(STORAGE_KEYS.customPrinciples, []),
   );
 
   const [dcfInputs, setDcfInputs] = useState<DcfInputs>(DEFAULT_DCF_INPUTS);
@@ -157,6 +175,22 @@ export default function App() {
     }
   }, [journalEntries]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.customPrinciples, JSON.stringify(customPrinciples));
+    } catch {
+      // ignore
+    }
+  }, [customPrinciples]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setViewMode(getAppViewFromSearch(window.location.search));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     window.setTimeout(() => {
@@ -189,16 +223,16 @@ export default function App() {
     });
   }, [timeframe]);
 
-  // Real-time streaming timer
+  // Run real-time streaming timer only when inside the dedicated Tools view
   useEffect(() => {
-    if (!isLive) return;
+    if (viewMode !== 'tools' || !isLive) return;
     const timer = window.setInterval(stepMarket, speedMs);
     return () => window.clearInterval(timer);
-  }, [isLive, speedMs, stepMarket]);
+  }, [viewMode, isLive, speedMs, stepMarket]);
 
-  // Evaluate price alerts whenever market prices update
+  // Evaluate price alerts when tools view updates prices
   useEffect(() => {
-    if (alerts.length === 0) return;
+    if (viewMode !== 'tools' || alerts.length === 0) return;
     const priceMap: Record<string, number> = {};
     for (const [sym, st] of Object.entries(marketStates)) {
       priceMap[sym] = st.lastPrice;
@@ -211,7 +245,31 @@ export default function App() {
         `Đã chạm cảnh báo: ${first.symbol} ${first.condition === 'gte' ? '≥' : '≤'} ${first.targetPrice}`,
       );
     }
-  }, [marketStates, alerts, showToast]);
+  }, [viewMode, marketStates, alerts, showToast]);
+
+  const navigateToView = (nextView: AppViewMode, hash?: string) => {
+    const url = buildAppViewUrl(window.location.href, nextView, hash);
+    window.history.pushState({}, '', url);
+    setViewMode(nextView);
+
+    if (hash) {
+      window.setTimeout(() => {
+        const el = document.getElementById(hash.replace(/^#/, ''));
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
+      }, 60);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  };
+
+  const openToolsView = (tab: 'dcf' | 'liquidity' = 'dcf', hash?: string) => {
+    setValuationTab(tab);
+    navigateToView('tools', hash);
+  };
 
   const handleChangeTimeframe = (nextTf: TimeframeKey) => {
     setTimeframe(nextTf);
@@ -265,21 +323,74 @@ export default function App() {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const allPrinciples: PhilosophyPrinciple[] = [
+    ...PHILOSOPHY_PRINCIPLES,
+    ...customPrinciples.map((item, idx) => ({
+      ...item,
+      code: String(PHILOSOPHY_PRINCIPLES.length + idx + 1).padStart(2, '0'),
+    })),
+  ];
+
+  const handleAddPrinciple = (entry: Omit<PhilosophyPrinciple, 'id' | 'code' | 'isDefault'>) => {
+    const nextItem: PhilosophyPrinciple = {
+      ...entry,
+      id: `custom-${Date.now()}`,
+      code: String(allPrinciples.length + 1).padStart(2, '0'),
+      isDefault: false,
+    };
+    setCustomPrinciples((prev) => [...prev, nextItem]);
+  };
+
+  const handleDeletePrinciple = (id: string) => {
+    setCustomPrinciples((prev) => prev.filter((item) => item.id !== id));
+    showToast('Đã xóa ý bổ sung.');
+  };
+
   const liveRiskFreeRate = marketStates['VN10Y']?.lastPrice ?? 2.865;
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
-      <Header onOpenConsult={() => handleOpenConsult()} />
+  const sharedOverlay = (
+    <>
+      <ConsultationModal
+        open={consultOpen}
+        presetService={consultPresetService}
+        onClose={() => setConsultOpen(false)}
+        onSubmitted={handleConsultSubmitted}
+      />
 
-      <main className="flex-1">
-        <HeroSection
-          states={marketStates}
-          onSelectSymbol={setSelectedSymbol}
-          onJumpToChart={() => scrollToId('bieu-do')}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#0F2942] text-white text-sm font-medium px-4 py-3 rounded-lg border border-white/15 shadow-lg print:hidden"
+        >
+          {toastMessage}
+        </div>
+      )}
+    </>
+  );
+
+  // Separate client-shareable Philosophy page (?view=phuong-huong)
+  if (viewMode === 'philosophy') {
+    return (
+      <>
+        <PhilosophySharePage
+          principles={allPrinciples}
+          onAddPrinciple={handleAddPrinciple}
+          onDeletePrinciple={handleDeletePrinciple}
+          onBackHome={() => navigateToView('home')}
           onOpenConsult={() => handleOpenConsult()}
+          onNotify={showToast}
         />
+        {sharedOverlay}
+      </>
+    );
+  }
 
-        <LiveMarketStudio
+  // Separate click-to-open Market Charts, DCF/WACC & Liquidity Tools page (?view=cong-cu)
+  if (viewMode === 'tools') {
+    return (
+      <>
+        <MarketToolsPage
           states={marketStates}
           selectedSymbol={selectedSymbol}
           onSelectSymbol={setSelectedSymbol}
@@ -295,16 +406,53 @@ export default function App() {
           alerts={alerts}
           onAddAlert={handleAddAlert}
           onDeleteAlert={handleDeleteAlert}
+          dcfInputs={dcfInputs}
+          onChangeDcf={setDcfInputs}
+          liquidityInputs={liquidityInputs}
+          onChangeLiquidity={setLiquidityInputs}
+          liveRiskFreeRate={liveRiskFreeRate}
+          savedScenarios={savedScenarios}
+          onSaveScenario={(sc) => setSavedScenarios((prev) => [sc, ...prev])}
+          onLoadScenario={(inputs) => setDcfInputs(inputs)}
+          onDeleteScenario={(id) =>
+            setSavedScenarios((prev) => prev.filter((item) => item.id !== id))
+          }
+          activeTab={valuationTab}
+          onChangeTab={setValuationTab}
+          onBackHome={() => navigateToView('home')}
+          onOpenConsult={() => handleOpenConsult()}
+        />
+        {sharedOverlay}
+      </>
+    );
+  }
+
+  // Default Home Page — redesigned around Corporate Finance & CFO Governance
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+      <Header
+        onOpenConsult={() => handleOpenConsult()}
+        onOpenTools={() => openToolsView('dcf')}
+      />
+
+      <main className="flex-1">
+        <HeroSection
+          onJumpToHealthCheckup={() => scrollToId('kham-suc-khoe')}
+          onJumpToAccounting={() => scrollToId('bao-cao-tai-chinh')}
+          onJumpToPhilosophy={() => scrollToId('phuong-huong')}
+          onOpenTools={() => openToolsView('dcf')}
+          onOpenConsult={() => handleOpenConsult()}
         />
 
-        <PhilosophySection onJumpToHealthCheckup={() => scrollToId('kham-suc-khoe')} />
+        <PhilosophySection
+          principles={allPrinciples}
+          onJumpToHealthCheckup={() => scrollToId('kham-suc-khoe')}
+          onOpenSharePage={() => navigateToView('philosophy')}
+        />
 
         <CorporateSolutions
           onOpenConsult={handleOpenConsult}
-          onJumpToValuation={() => {
-            setValuationTab('dcf');
-            scrollToId('dinh-gia');
-          }}
+          onJumpToValuation={() => openToolsView('dcf', 'dinh-gia')}
           onJumpToAccounting={() => scrollToId('bao-cao-tai-chinh')}
           onJumpToHealthCheckup={() => scrollToId('kham-suc-khoe')}
         />
@@ -324,8 +472,7 @@ export default function App() {
               ...prev,
               ...payload,
             }));
-            setValuationTab('liquidity');
-            scrollToId('dinh-gia');
+            openToolsView('liquidity', 'dinh-gia');
           }}
         />
 
@@ -335,21 +482,7 @@ export default function App() {
           onJumpToAccounting={() => scrollToId('bao-cao-tai-chinh')}
         />
 
-        <ValuationWorkbench
-          dcfInputs={dcfInputs}
-          onChangeDcf={setDcfInputs}
-          liquidityInputs={liquidityInputs}
-          onChangeLiquidity={setLiquidityInputs}
-          liveRiskFreeRate={liveRiskFreeRate}
-          savedScenarios={savedScenarios}
-          onSaveScenario={(sc) => setSavedScenarios((prev) => [sc, ...prev])}
-          onLoadScenario={(inputs) => setDcfInputs(inputs)}
-          onDeleteScenario={(id) =>
-            setSavedScenarios((prev) => prev.filter((item) => item.id !== id))
-          }
-          activeTab={valuationTab}
-          onChangeTab={setValuationTab}
-        />
+        <MarketToolsGateway onOpenTools={openToolsView} />
 
         <ResearchSection
           bookmarkedIds={bookmarkedIds}
@@ -357,24 +490,13 @@ export default function App() {
         />
       </main>
 
-      <Footer onOpenConsult={() => handleOpenConsult()} />
-
-      <ConsultationModal
-        open={consultOpen}
-        presetService={consultPresetService}
-        onClose={() => setConsultOpen(false)}
-        onSubmitted={handleConsultSubmitted}
+      <Footer
+        onOpenConsult={() => handleOpenConsult()}
+        onOpenPhilosophyShare={() => navigateToView('philosophy')}
+        onOpenTools={() => openToolsView('dcf')}
       />
 
-      {toastMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-5 right-5 z-50 max-w-sm bg-[#0F2942] text-white text-sm font-medium px-4 py-3 rounded-lg border border-white/15 shadow-lg"
-        >
-          {toastMessage}
-        </div>
-      )}
+      {sharedOverlay}
     </div>
   );
 }

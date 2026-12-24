@@ -3,17 +3,17 @@ import { Menu, X } from 'lucide-react';
 
 interface HeaderProps {
   onOpenConsult: () => void;
+  onOpenTools: () => void;
 }
 
-const NAV_LINKS = [
+const SECTION_LINKS = [
   { href: '#tong-quan', label: 'Tổng quan' },
-  { href: '#bieu-do', label: 'Biểu đồ' },
+  { href: '#phuong-huong', label: 'Phương hướng' },
   { href: '#bao-cao-tai-chinh', label: 'Kế toán BCTC' },
   { href: '#kham-suc-khoe', label: 'Khám tài chính' },
-  { href: '#dinh-gia', label: 'Định giá' },
 ];
 
-export function Header({ onOpenConsult }: HeaderProps) {
+export function Header({ onOpenConsult, onOpenTools }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -30,7 +30,7 @@ export function Header({ onOpenConsult }: HeaderProps) {
           aria-label="Điều hướng chính"
           className="hidden lg:flex items-center gap-7 text-sm font-medium text-[#475569]"
         >
-          {NAV_LINKS.map((item) => (
+          {SECTION_LINKS.map((item) => (
             <a
               key={item.href}
               href={item.href}
@@ -39,6 +39,13 @@ export function Header({ onOpenConsult }: HeaderProps) {
               {item.label}
             </a>
           ))}
+          <button
+            type="button"
+            onClick={onOpenTools}
+            className="hover:text-[#0F2942] hover:underline underline-offset-4 decoration-[#0F2942]/40 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Công cụ &amp; Biểu đồ
+          </button>
         </nav>
 
         <div className="flex items-center gap-3 shrink-0">
@@ -65,7 +72,7 @@ export function Header({ onOpenConsult }: HeaderProps) {
       {mobileOpen && (
         <div className="lg:hidden border-t border-[#E2E8F0] bg-white px-5 py-4">
           <nav aria-label="Điều hướng di động" className="flex flex-col gap-1">
-            {NAV_LINKS.map((item) => (
+            {SECTION_LINKS.map((item) => (
               <a
                 key={item.href}
                 href={item.href}
@@ -75,6 +82,16 @@ export function Header({ onOpenConsult }: HeaderProps) {
                 {item.label}
               </a>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onOpenTools();
+              }}
+              className="text-left py-2.5 px-2 text-sm font-medium text-[#0F2942] hover:bg-[#F1F5F9] rounded-md whitespace-nowrap cursor-pointer"
+            >
+              Công cụ &amp; Biểu đồ
+            </button>
             <button
               type="button"
               onClick={() => {

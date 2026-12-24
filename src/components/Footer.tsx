@@ -1,8 +1,10 @@
 interface FooterProps {
   onOpenConsult: () => void;
+  onOpenPhilosophyShare: () => void;
+  onOpenTools: () => void;
 }
 
-export function Footer({ onOpenConsult }: FooterProps) {
+export function Footer({ onOpenConsult, onOpenPhilosophyShare, onOpenTools }: FooterProps) {
   return (
     <footer className="bg-[#0F2942] text-slate-200">
       <div className="mx-auto max-w-[1280px] px-5 lg:px-8 py-12 lg:py-14">
@@ -12,9 +14,8 @@ export function Footer({ onOpenConsult }: FooterProps) {
               Moonro Finance
             </a>
             <p className="text-sm text-slate-300 leading-relaxed max-w-md">
-              Nền tảng tài chính doanh nghiệp, định giá và theo dõi thị trường tại Việt Nam
-              (moonrofinance.com). Dành cho giám đốc tài chính, hội đồng quản trị và nhà đầu tư tổ
-              chức.
+              Nền tảng tư vấn tài chính doanh nghiệp, kế toán tài chính (VAS) và đồng hành quản trị
+              vốn dành cho giám đốc tài chính (CFO) và hội đồng quản trị tại Việt Nam.
             </p>
           </div>
 
@@ -22,13 +23,15 @@ export function Footer({ onOpenConsult }: FooterProps) {
             <h3 className="font-semibold text-white">Chuyên mục</h3>
             <ul className="space-y-2 text-slate-300">
               <li>
-                <a href="#phuong-huong" className="hover:text-white transition-colors">
+                <a
+                  href="?view=phuong-huong"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenPhilosophyShare();
+                  }}
+                  className="hover:text-white transition-colors"
+                >
                   Phương hướng phát triển
-                </a>
-              </li>
-              <li>
-                <a href="#bieu-do" className="hover:text-white transition-colors">
-                  Biểu đồ trực tiếp
                 </a>
               </li>
               <li>
@@ -42,8 +45,15 @@ export function Footer({ onOpenConsult }: FooterProps) {
                 </a>
               </li>
               <li>
-                <a href="#dinh-gia" className="hover:text-white transition-colors">
-                  Định giá DCF &amp; WACC
+                <a
+                  href="?view=cong-cu"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenTools();
+                  }}
+                  className="hover:text-white transition-colors"
+                >
+                  Biểu đồ &amp; Định giá DCF
                 </a>
               </li>
               <li>
@@ -76,8 +86,8 @@ export function Footer({ onOpenConsult }: FooterProps) {
         <div className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-400">
           <p>© 2026 Moonro Finance · moonrofinance.com</p>
           <p>
-            Lưu ý: Dữ liệu biến động trên biểu đồ là nguồn mô phỏng thời gian thực phục vụ phân
-            tích và minh họa giao diện.
+            Biểu đồ theo dõi thời gian thực và mô hình định giá được đặt trong mục riêng
+            &ldquo;Công cụ &amp; Biểu đồ&rdquo;.
           </p>
         </div>
       </div>

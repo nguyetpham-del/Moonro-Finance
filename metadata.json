@@ -1,0 +1,6 @@
+{
+  "name": "Moonro Finance",
+  "description": "Nền tảng tài chính doanh nghiệp, định giá và theo dõi biểu đồ thị trường thời gian thực — moonrofinance.com",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
